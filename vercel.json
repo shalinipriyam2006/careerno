@@ -1,0 +1,1 @@
+{"rewrites":[{"source":"/api/(.*)","destination":"/api"}],"functions":{"api/index.mjs":{"includeFiles":"node_modules/@fontsource/noto-sans/files/*latin-400-normal.woff"}}}

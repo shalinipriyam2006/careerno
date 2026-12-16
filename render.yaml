@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: careernova-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: REGISTRATION_CODE
+        generateValue: true
+      - key: AI_DAILY_LIMIT
+        value: "15"
+      - key: SEARCH_MONTHLY_LIMIT
+        value: "900"
