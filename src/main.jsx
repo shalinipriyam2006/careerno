@@ -170,6 +170,8 @@ function App() {
     [theme, T] = S(localStorage.theme || "System"),
     [auth, A] = S(false),
     [status, H] = S({}),
+    [checking, setChecking] = S(!file),
+    [retry, setRetry] = S(0),
     [step, F] = S(0),
     [key, K] = S(""),
     [tab, Z] = S(0);
@@ -214,9 +216,29 @@ function App() {
   };
   E(() => {
     if (file) return;
+    let current = true;
+    setChecking(true);
     request("health")
-      .then(H)
-      .catch(() => {});
+      .then((data) => {
+        if (current) H(data);
+      })
+      .catch(() => {
+        if (current) H({ offline: true });
+      })
+      .finally(() => {
+        if (current) setChecking(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [retry]);
+  E(() => {
+    if (!mode || file || status.database || checking) return;
+    const timer = setTimeout(() => setRetry((n) => n + 1), 30000);
+    return () => clearTimeout(timer);
+  }, [mode, checking, status.database]);
+  E(() => {
+    if (file) return;
     request("state")
       .then(enter)
       .catch(() => {});
@@ -471,10 +493,35 @@ function App() {
                   : "Create account"}
             </h2>
             {file || !status.database ? (
-              <p>
-                Accounts need a connected server and MongoDB. You can explore
-                guest tools now.
-              </p>
+              <div aria-live="polite">
+                <p>
+                  {file
+                    ? "Open the hosted website to sign in."
+                    : checking
+                      ? "Checking account access… The server may take a moment to wake up."
+                      : status.offline
+                        ? "The server could not be reached. Check your connection and try again."
+                        : "The account database is unavailable. Sign-in and registration will resume once it connects."}
+                </p>
+                {!file && (
+                  <button
+                    disabled={checking}
+                    onClick={() => setRetry((n) => n + 1)}
+                  >
+                    Retry connection
+                  </button>
+                )}
+                <button
+                  className="primary"
+                  onClick={() => {
+                    M("");
+                    go(0);
+                  }}
+                >
+                  Continue as guest
+                </button>
+                <small>Guest progress clears when you reload.</small>
+              </div>
             ) : (
               <form
                 onSubmit={(e) => {
@@ -485,13 +532,21 @@ function App() {
               >
                 <label>
                   Email
-                  <input type="email" name="email" required />
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    name="email"
+                    required
+                  />
                 </label>
                 <label>
                   {mode === "reset" ? "New password" : "Password"}
                   <input
                     type="password"
                     name="password"
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
                     minLength="10"
                     placeholder="10 or more characters"
                     required
@@ -509,13 +564,37 @@ function App() {
                     <input name="recovery" required />
                   </label>
                 )}
-                <button className="primary">Continue →</button>
+                {mode === "login" && (
+                  <small>
+                    Use your CareerNova account. First visit? Choose Create
+                    account.
+                  </small>
+                )}
+                <button disabled={busy} className="primary">
+                  {busy ? "Please wait…" : "Continue →"}
+                </button>
               </form>
             )}
-            <button onClick={() => M(mode === "login" ? "register" : "login")}>
-              {mode === "login" ? "Create account" : "Sign in"}
-            </button>
-            <button onClick={() => M("reset")}>Forgot password</button>
+            {status.database && (
+              <>
+                <button
+                  onClick={() => {
+                    N("");
+                    M(mode === "login" ? "register" : "login");
+                  }}
+                >
+                  {mode === "login" ? "Create account" : "Sign in"}
+                </button>
+                <button
+                  onClick={() => {
+                    N("");
+                    M("reset");
+                  }}
+                >
+                  Forgot password
+                </button>
+              </>
+            )}
           </dialog>
         )}
       </div>
